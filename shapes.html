@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Shapes Match — Simple Game</title>
+  <style>
+    :root{
+      --bg:#0f172a; --card:#0b1220; --accent:#7c3aed; --muted:#94a3b8; --glass: rgba(255,255,255,0.04);
+      --success:#16a34a; --danger:#ef4444;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: linear-gradient(180deg,#071026 0%, #081028 100%);
+      color:#e6eef8; display:flex; align-items:center; justify-content:center; padding:20px;
+    }
+
+    .wrap{width:100%; max-width:920px}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+    .title{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#0ea5e9);display:grid;place-items:center;font-weight:700}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .panel{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+    .info{display:flex;gap:12px;align-items:center}
+    .stat{background:var(--glass);padding:10px 14px;border-radius:10px;min-width:92px;text-align:center}
+    .stat small{display:block;color:var(--muted);font-size:12px}
+    .stat strong{display:block;font-size:18px}
+
+    .game-area{display:grid;grid-template-columns:1fr 320px;gap:18px;margin-top:18px}
+
+    /* left: play area */
+    .play{min-height:360px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:12px;padding:18px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+    .target{display:flex;flex-direction:column;align-items:center;gap:10px}
+    .target .label{font-size:14px;color:var(--muted)}
+    .target .shape-wrap{width:140px;height:140px;display:grid;place-items:center}
+
+    .shapes-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px;width:100%}
+    .shape-btn{background:transparent;border:0;border-radius:10px;padding:18px;cursor:pointer;display:grid;place-items:center;transition:transform .12s ease, box-shadow .12s ease}
+    .shape-btn:active{transform:scale(.98)}
+    .shape-btn:focus{outline:3px solid rgba(124,58,237,0.14)}
+
+    /* right: controls */
+    .sidebar{display:flex;flex-direction:column;gap:12px}
+    .controls{display:flex;flex-direction:column;gap:10px}
+    button.primary{background:linear-gradient(90deg,var(--accent),#06b6d4);border:0;padding:10px 14px;border-radius:10px;color:#021026;font-weight:700;cursor:pointer}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px;border-radius:10px;color:var(--muted);cursor:pointer}
+
+    .small{font-size:13px;color:var(--muted)}
+    .footer{margin-top:12px;color:var(--muted);font-size:13px}
+
+    /* SVG shapes sizing */
+    svg.shape{width:72px;height:72px}
+
+    .message{padding:10px;border-radius:8px;background:rgba(255,255,255,0.03);font-size:14px}
+
+    @media (max-width:880px){
+      .game-area{grid-template-columns:1fr;}
+      .sidebar{order:2}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <div class="logo">S</div>
+        <div>
+          <h1>Shapes Match</h1>
+          <p class="lead">Click the shape that matches the target. Score points before the timer runs out!</p>
+        </div>
+      </div>
+      <div class="info">
+        <div class="stat"><small>Time</small><strong id="time">60</strong></div>
+        <div class="stat"><small>Score</small><strong id="score">0</strong></div>
+        <div class="stat"><small>Level</small><strong id="level">1</strong></div>
+      </div>
+    </header>
+
+    <div class="panel game-area">
+      <div class="play">
+        <div class="target">
+          <div class="label">Target</div>
+          <div class="shape-wrap" id="targetWrap" aria-live="polite"></div>
+          <div class="label small" id="targetName">—</div>
+        </div>
+
+        <div class="shapes-grid" id="shapesGrid" role="list">
+          <!-- shape buttons injected here -->
+        </div>
+
+        <div class="message" id="messageArea">Good luck — click the matching shape!</div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="panel controls">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center"><strong>Game Controls</strong><small class="small">Difficulty adjusts with levels</small></div>
+            <div style="height:8px"></div>
+            <button id="startBtn" class="primary">Start Game</button>
+            <div style="height:8px"></div>
+            <button id="resetBtn" class="ghost">Reset</button>
+          </div>
+
+          <div>
+            <strong>High Scores</strong>
+            <div id="highscores" class="small" style="margin-top:8px">No scores yet</div>
+          </div>
+
+          <div>
+            <strong>How to play</strong>
+            <p class="small">A target shape appears at the top. Click the matching shape among the cards below before time runs out. Faster correct clicks score bonus points.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong>Settings</strong>
+          <div style="height:10px"></div>
+          <label class="small">Timer (seconds)</label>
+          <input id="timerInput" type="range" min="15" max="120" value="60" />
+          <div style="height:10px"></div>
+          <label class="small">Number of choices</label>
+          <input id="choicesInput" type="range" min="3" max="6" value="6" />
+        </div>
+
+        <div class="footer">Built with ❤️ — click a shape to play. Want different shapes or colors? Ask me to customize it.</div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // Simple Shapes Match Game
+    const shapes = [
+      {id:'circle', label:'Circle', svg: '<svg class="shape" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="36"/></svg>'},
+      {id:'square', label:'Square', svg: '<svg class="shape" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="20" width="60" height="60" rx="8"/></svg>'},
+      {id:'triangle', label:'Triangle', svg: '<svg class="shape" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="50,14 86,82 14,82"/></svg>'},
+      {id:'star', label:'Star', svg: '<svg class="shape" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="50,8 61,39 95,39 67,58 78,90 50,71 22,90 33,58 5,39 39,39"/></svg>'},
+      {id:'hexagon', label:'Hexagon', svg: '<svg class="shape" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><polygon points="50,10 78,30 78,70 50,90 22,70 22,30"/></svg>'}
+    ];
+
+    const colors = ['#ef4444','#f97316','#f59e0b','#16a34a','#06b6d4','#7c3aed','#ec4899'];
+
+    // Game state
+    let score = 0; let level = 1; let timeLeft = 60; let timer = null; let target = null; let playing=false;
+
+    // DOM
+    const timeEl = document.getElementById('time');
+    const scoreEl = document.getElementById('score');
+    const levelEl = document.getElementById('level');
+    const shapesGrid = document.getElementById('shapesGrid');
+    const targetWrap = document.getElementById('targetWrap');
+    const targetName = document.getElementById('targetName');
+    const messageArea = document.getElementById('messageArea');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const timerInput = document.getElementById('timerInput');
+    const choicesInput = document.getElementById('choicesInput');
+    const highscoresEl = document.getElementById('highscores');
+
+    function rnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+    function pickTarget(){
+      const shape = rnd(shapes);
+      const color = rnd(colors);
+      return {shape, color};
+    }
+
+    function renderTarget(){
+      targetWrap.innerHTML = '';
+      if(!target) return;
+      // add colored svg
+      const container = document.createElement('div');
+      container.innerHTML = target.shape.svg;
+      const svg = container.firstElementChild;
+      svg.setAttribute('aria-hidden','true');
+      svg.querySelectorAll('*').forEach(el=>el.setAttribute('fill', target.color));
+      targetWrap.appendChild(svg);
+      targetName.textContent = `${target.shape.label} — ${target.color}`;
+    }
+
+    function makeChoiceButton(shapeObj, color){
+      const btn = document.createElement('button');
+      btn.className = 'shape-btn';
+      btn.type='button';
+      btn.setAttribute('role','listitem');
+      btn.setAttribute('data-shape', shapeObj.id);
+      btn.setAttribute('aria-label', shapeObj.label + ' in color ' + color);
+      btn.innerHTML = shapeObj.svg;
+      // colorize
+      const svg = btn.querySelector('svg');
+      svg.querySelectorAll('*').forEach(el=>el.setAttribute('fill', color));
+      // click
+      btn.addEventListener('click', ()=> onChoice(shapeObj.id, color, btn));
+      return btn;
+    }
+
+    function shuffle(a){
+      for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+      return a;
+    }
+
+    function spawnChoices(){
+      shapesGrid.innerHTML='';
+      const count = parseInt(choicesInput.value,10);
+      // ensure target present
+      const options = [ {shape:target.shape, color:target.color} ];
+      while(options.length < count){
+        const s = rnd(shapes);
+        const c = rnd(colors);
+        // avoid exact duplicate in options
+        if(!options.some(o=>o.shape.id===s.id && o.color===c)) options.push({shape:s,color:c});
+      }
+      shuffle(options);
+      options.forEach(opt=>{
+        const btn = makeChoiceButton(opt.shape,opt.color);
+        shapesGrid.appendChild(btn);
+      });
+    }
+
+    function onChoice(shapeId, color, btn){
+      if(!playing) return;
+      const correct = shapeId === target.shape.id && color === target.color;
+      if(correct){
+        // compute speed bonus
+        score += 10 * level;
+        messageArea.textContent = 'Nice! +'+(10*level)+' points.';
+        timeLeft = Math.min(timeLeft + 2, parseInt(timerInput.value,10));
+        // level up every 50 points
+        if(score >= level * 50){ level++; levelEl.textContent = level; }
+        scoreEl.textContent = score;
+        // make new target
+        target = pickTarget();
+        renderTarget();
+        spawnChoices();
+      } else {
+        messageArea.textContent = 'Oops — not a match.';
+        timeLeft = Math.max(0, timeLeft - 4);
+      }
+      // slight feedback
+      btn.animate([{transform:'scale(1)'},{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:160});
+    }
+
+    function tick(){
+      timeLeft--; timeEl.textContent = timeLeft;
+      if(timeLeft <= 0){ endGame(); }
+    }
+
+    function startGame(){
+      if(playing) return;
+      score=0; level=1; scoreEl.textContent=score; levelEl.textContent=level;
+      timeLeft = parseInt(timerInput.value,10); timeEl.textContent = timeLeft;
+      playing = true; startBtn.textContent='Playing...'; startBtn.disabled=true;
+      target = pickTarget(); renderTarget(); spawnChoices();
+      messageArea.textContent = 'Go! Click the matching shape.';
+      timer = setInterval(tick,1000);
+    }
+
+    function endGame(){
+      clearInterval(timer); timer=null; playing=false; startBtn.disabled=false; startBtn.textContent='Start Game';
+      messageArea.textContent = `Game Over — your score: ${score}`;
+      saveHighscore(score);
+      renderHighscores();
+    }
+
+    function resetGame(){
+      clearInterval(timer); timer=null; playing=false; score=0; level=1; timeLeft = parseInt(timerInput.value,10);
+      scoreEl.textContent=score; levelEl.textContent=level; timeEl.textContent=timeLeft; target=null; targetWrap.innerHTML=''; targetName.textContent='—'; shapesGrid.innerHTML=''; messageArea.textContent='Game reset. Press Start to play.';
+    }
+
+    // simple localStorage highscores
+    function saveHighscore(s){
+      const list = JSON.parse(localStorage.getItem('shapes_highscores')||'[]');
+      list.push({score:s,date:new Date().toISOString()});
+      list.sort((a,b)=>b.score-a.score);
+      localStorage.setItem('shapes_highscores', JSON.stringify(list.slice(0,6)));
+    }
+    function renderHighscores(){
+      const list = JSON.parse(localStorage.getItem('shapes_highscores')||'[]');
+      if(list.length===0){highscoresEl.textContent='No scores yet';return}
+      highscoresEl.innerHTML = list.map((h,i)=>`#${i+1} — ${h.score} pts`).join('<br>');
+    }
+
+    // wire events
+    startBtn.addEventListener('click', startGame);
+    resetBtn.addEventListener('click', resetGame);
+
+    // update timer display when slider moves
+    timerInput.addEventListener('input', ()=>{
+      if(!playing) timeEl.textContent = timerInput.value;
+    });
+
+    // initialize
+    renderHighscores(); timeEl.textContent = timerInput.value; scoreEl.textContent=score; levelEl.textContent=level;
+
+    // accessibility: keyboard selection
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === ' ' && !playing){ startGame(); }
+    });
+  </script>
+</body>
+</html>
